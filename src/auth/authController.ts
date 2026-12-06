@@ -3,6 +3,8 @@ import { createStudentAccount } from './authRepository.js'
 import { registerSchema, loginSchema } from './authValidation.js'
 import { hashPassword, checkLogin } from './authService.js'
 import jwt from 'jsonwebtoken'
+
+
 export async function register(req: Request, res: Response) {
   const result = registerSchema.safeParse(req.body)
 
