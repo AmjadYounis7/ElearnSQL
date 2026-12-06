@@ -65,5 +65,16 @@ res.cookie('session', token, {
   secure: process.env.NODE_ENV === 'production',
   maxAge: expiresIn * 1000
 })
+  res.status(200).json({ message: 'Logged in', account })
+}
 
-res.status(200).json({ message: 'Logged in', account })}
+export function logout(_req: Request, res: Response) {
+  res.clearCookie('session', {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+  })
+
+  res.status(200).json({ message: 'Logged out' })
+}
