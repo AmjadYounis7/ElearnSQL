@@ -15,7 +15,7 @@ export async function createStudentAccount(
      SELECT student_id, email, $3 FROM new_student
      RETURNING account_id, student_id, email`,
     [fullName, email.toLowerCase(), passwordHash]
-  )
+  ) 
 
   return result.rows[0]
 }

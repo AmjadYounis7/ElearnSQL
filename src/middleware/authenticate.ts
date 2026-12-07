@@ -39,7 +39,7 @@ export const authenticate: RequestHandler = (req, res, next) => {
         if (typeof userId === 'number' && Number.isSafeInteger(userId) && userId > 0) {
             req.userId = userId;
             return next();
-        }
+        }   
     }
 
     res.status(401).json({ message: 'Please log in.' });
