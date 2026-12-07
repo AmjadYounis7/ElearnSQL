@@ -1,57 +1,101 @@
-import type { Request, Response } from "express";
+
+import type { Request, Response } from 'express';
+
+import { HttpError } from '../../errors/httpError.js';
 
 import {
-  createInstructorService,
-  getAllInstructorsService,
-  getInstructorByIdService,
-  updateInstructorService,
-  deleteInstructorService,
-} from "./instructorService.js";
+    createInstructorService,
+    getAllInstructorsService,
+    getInstructorByIdService,
+    updateInstructorService,
+    deleteInstructorService
+} from './instructorService.js';
 
-// CREATE instructor
-export async function createInstructorController(req: Request, res: Response) {
-  const { full_name, email } = req.body;
+// Read pagination parameters
+function readPageValue(
+    value: unknown,
+    fallback: number
+): number {
 
-  const instructor = await createInstructorService(full_name, email);
+    if (value === undefined) {
+        return fallback;
+    }
 
-  res.status(201).json(instructor);
+    if (typeof value !== 'string' ||
+        !/^[0-9]+$/.test(value)) {
+
+        throw new HttpError(
+            400,
+            'Invalid pagination parameter'
+        );
+    }
+
+    return Number(value);
 }
 
-// READ all instructors
-export async function getAllInstructorsController(req: Request, res: Response) {
-  const page = Number(req.query.page ?? 1);
-  const limit = Number(req.query.limit ?? 10);
+// CREATE
+export async function createInstructorController(
+    req: Request,
+    res: Response
+) {
+    const record = await createInstructorService(req.body);
 
-  const result = await getAllInstructorsService(page, limit);
-
-  res.status(200).json(result);
+    res.status(201).json({
+        data: record
+    });
 }
 
-// READ instructor by ID
-export async function getInstructorByIdController(req: Request, res: Response) {
-  const id = Number(req.params.id);
+// READ ALL
+export async function getAllInstructorsController(
+    req: Request,
+    res: Response
+) {
+    const page = readPageValue(req.query.page, 1);
+    const limit = readPageValue(req.query.limit, 10);
 
-  const instructor = await getInstructorByIdService(id);
+    const result = await getAllInstructorsService(
+        page,
+        limit
+    );
 
-  res.status(200).json(instructor);
+    res.status(200).json(result);
 }
 
-// UPDATE instructor
-export async function updateInstructorController(req: Request, res: Response) {
-  const id = Number(req.params.id);
+// READ BY ID
+export async function getInstructorByIdController(
+    req: Request<{ id: string }>,
+    res: Response
+) {
+    const record = await getInstructorByIdService(
+        req.params.id
+    );
 
-  const { full_name, email } = req.body;
-
-  const instructor = await updateInstructorService(id, full_name, email);
-
-  res.status(200).json(instructor);
+    res.status(200).json({
+        data: record
+    });
 }
 
-// DELETE instructor
-export async function deleteInstructorController(req: Request, res: Response) {
-  const id = Number(req.params.id);
+// UPDATE
+export async function updateInstructorController(
+    req: Request<{ id: string }>,
+    res: Response
+) {
+    const record = await updateInstructorService(
+        req.params.id,
+        req.body
+    );
 
-  const result = await deleteInstructorService(id);
+    res.status(200).json({
+        data: record
+    });
+}
 
-  res.status(200).json(result);
+// DELETE
+export async function deleteInstructorController(
+    req: Request<{ id: string }>,
+    res: Response
+) {
+    await deleteInstructorService(req.params.id);
+
+    res.status(204).send();
 }

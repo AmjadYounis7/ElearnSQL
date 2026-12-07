@@ -1,145 +1,198 @@
+
+import { HttpError } from '../../errors/httpError.js';
+
 import {
-  createInstructor,
-  getAllInstructors,
-  getInstructorById,
-  updateInstructor,
-  deleteInstructor,
-  countInstructors,
-} from "./instructorRepository.js";
+    createInstructor,
+    getAllInstructors,
+    getInstructorById,
+    updateInstructor,
+    deleteInstructor,
+    countInstructors
+} from './instructorRepository.js';
 
-import { HttpError } from "../../errors/httpError.js";
+// Validate the ID received from the URL
+//"The purpose of parseId() is to convert the ID from a string to a number, validate that it is a positive integer within the PostgreSQL INTEGER range, and throw a 400 error if the ID is invalid."
+function parseId(rawId: string) {
 
-// Validate instructor information
-function validateInstructor(fullName: unknown, email: unknown) {
-  if (typeof fullName !== "string" || fullName.trim() === "") {
-    throw new HttpError(400, "Full name is required");
-  }
+    const id = Number(rawId);
 
-  if (
-    typeof email !== "string" ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-  ) {
-    throw new HttpError(400, "Invalid email");
-  }
+    if (!/^[0-9]+$/.test(rawId) ||
+        !Number.isInteger(id) ||
+        id < 1 ||
+        id > 2147483647) {
 
-  return {
-    fullName: fullName.trim(),
-    email: email.trim(),
-  };
+        throw new HttpError(400, 'Invalid instructor ID');
+    }
+
+    return id;
 }
 
-// Handle database conflicts
-function handleInstructorError(error: unknown): never {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    if (error.code === "23505") {
-      throw new HttpError(409, "Instructor email already exists");
+// Validate instructor information
+function validateInstructor(body: unknown) {
+
+    if (typeof body !== 'object' ||
+        body === null ||
+        Array.isArray(body)) {
+
+        throw new HttpError(400, 'Invalid request body');
     }
 
-    if (error.code === "23503") {
-      throw new HttpError(409, "Instructor is referenced by another record");
-    }
-  }
+    const {
+        full_name,
+        email
+    } = body as Record<string, unknown>;
 
-  throw error;
+    if (typeof full_name !== 'string' ||
+        !full_name.trim()) {
+
+        throw new HttpError(400, 'Full name is required');
+    }
+
+    if (typeof email !== 'string' ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+
+        throw new HttpError(400, 'Invalid email');
+    }
+
+    return {
+        fullName: full_name.trim(),
+        email: email.trim()
+    };
+}
+
+// Handle PostgreSQL errors
+function handleDatabaseError(error: unknown): never {
+
+    if (typeof error === 'object' &&
+        error !== null &&
+        'code' in error) {
+
+        if (error.code === '23505') {
+            throw new HttpError(
+                409,
+                'Instructor email already exists'
+            );
+        }
+
+        if (error.code === '23503') {
+            throw new HttpError(
+                409,
+                'Instructor is referenced by another record'
+            );
+        }
+    }
+
+    throw error;
 }
 
 // CREATE
-export async function createInstructorService(
-  fullName: unknown,
-  email: unknown,
-) {
-  const data = validateInstructor(fullName, email);
+export async function createInstructorService(body: unknown) {
 
-  try {
-    return await createInstructor(data.fullName, data.email);
-  } catch (error) {
-    handleInstructorError(error);
-  }
+    const data = validateInstructor(body);
+
+    try {
+        return await createInstructor(
+            data.fullName,
+            data.email
+        );
+
+    } catch (error) {
+        handleDatabaseError(error);
+    }
 }
 
 // READ ALL
-export async function getAllInstructorsService(page: number, limit: number) {
-  if (!Number.isInteger(page) || page < 1) {
-    throw new HttpError(400, "Invalid page number");
-  }
+export async function getAllInstructorsService(
+    page: number,
+    limit: number
+) {
+    if (!Number.isSafeInteger(page) || page < 1) {
+        throw new HttpError(400, 'Invalid page');
+    }
 
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-    throw new HttpError(400, "Invalid limit");
-  }
+    if (!Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > 100) {
 
-  const offset = (page - 1) * limit;
+        throw new HttpError(400, 'Invalid limit');
+    }
 
-  const instructors = await getAllInstructors(limit, offset);
+    const offset = (page - 1) * limit;
 
-  const total = await countInstructors();
+    if (!Number.isSafeInteger(offset)) {
+        throw new HttpError(400, 'Page is too large');
+    }
 
-  return {
-    data: instructors,
-    pagination: {
-      total: total,
-      currentPage: page,
-      totalPages: Math.ceil(total / limit),
-    },
-  };
+    const data = await getAllInstructors(limit, offset);
+
+    const total = await countInstructors();
+
+    return {
+        data,
+        pagination: {
+            total,
+            page,
+            totalPages: Math.ceil(total / limit)
+        }
+    };
 }
 
 // READ BY ID
-export async function getInstructorByIdService(id: number) {
-  if (!Number.isInteger(id) || id < 1) {
-    throw new HttpError(400, "Invalid instructor ID");
-  }
+export async function getInstructorByIdService(
+    rawId: string
+) {
+    const id = parseId(rawId);
 
-  const instructor = await getInstructorById(id);
+    const record = await getInstructorById(id);
 
-  if (!instructor) {
-    throw new HttpError(404, "Instructor not found");
-  }
+    if (!record) {
+        throw new HttpError(404, 'Instructor not found');
+    }
 
-  return instructor;
+    return record;
 }
 
 // UPDATE
 export async function updateInstructorService(
-  id: number,
-  fullName: unknown,
-  email: unknown,
+    rawId: string,
+    body: unknown
 ) {
-  if (!Number.isInteger(id) || id < 1) {
-    throw new HttpError(400, "Invalid instructor ID");
-  }
+    const id = parseId(rawId);
 
-  const data = validateInstructor(fullName, email);
+    const data = validateInstructor(body);
 
-  try {
-    const instructor = await updateInstructor(id, data.fullName, data.email);
+    try {
+        const record = await updateInstructor(
+            id,
+            data.fullName,
+            data.email
+        );
 
-    if (!instructor) {
-      throw new HttpError(404, "Instructor not found");
+        if (!record) {
+            throw new HttpError(404, 'Instructor not found');
+        }
+
+        return record;
+
+    } catch (error) {
+        handleDatabaseError(error);
     }
-
-    return instructor;
-  } catch (error) {
-    handleInstructorError(error);
-  }
 }
 
 // DELETE
-export async function deleteInstructorService(id: number) {
-  if (!Number.isInteger(id) || id < 1) {
-    throw new HttpError(400, "Invalid instructor ID");
-  }
+export async function deleteInstructorService(
+    rawId: string
+) {
+    const id = parseId(rawId);
 
-  try {
-    const deleted = await deleteInstructor(id);
+    try {
+        const deleted = await deleteInstructor(id);
 
-    if (!deleted) {
-      throw new HttpError(404, "Instructor not found");
+        if (!deleted) {
+            throw new HttpError(404, 'Instructor not found');
+        }
+
+    } catch (error) {
+        handleDatabaseError(error);
     }
-
-    return {
-      message: "Instructor deleted successfully",
-    };
-  } catch (error) {
-    handleInstructorError(error);
-  }
 }

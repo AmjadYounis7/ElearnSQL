@@ -11,7 +11,6 @@ import {
     deleteInstructorController
 } from './instructorController.js';
 
-// Create instructor router
 export const instructorRoutes = Router();
 
 // CREATE - Admin only
