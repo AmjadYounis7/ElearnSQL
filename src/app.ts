@@ -3,6 +3,8 @@ import express from 'express'
 import cookieParser from "cookie-parser";
 import { errorHandler } from './middleware/errorHandler.js'
 import { studentProgressRoutes } from './student-progress/studentProgressRoutes.js'
+import { courseContentRoutes } from './course-content/courseContentRoutes.js'
+import { authenticate } from './middleware/authenticate.js'
 
 export const app = express()
 
@@ -14,4 +16,5 @@ app.get('/health', (req, res) => {
 })
 
 app.use('/api', studentProgressRoutes)
+app.use('/api', authenticate, courseContentRoutes)
 app.use(errorHandler)
